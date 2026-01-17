@@ -1,0 +1,1521 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>猫咪找物·蒸蚌</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; width:100%; height:100%; font-family:Arial, sans-serif; background:#f6f6f6; overflow:hidden; }
+  body { display:flex; justify-content:center; align-items:center; }
+  .game-container { width:100vw; height:100vh; display:flex; justify-content:center; align-items:center; }
+  .game { width:720px; height:1280px; background:url('img/bg_no1.png') center/cover no-repeat; border:2px solid #222; position:relative; overflow:hidden; transform-origin: center center; }
+  
+  /* 等比缩放适配 - 不裁剪画面（由JavaScript动态计算） */
+  header { display:flex; justify-content:space-between; align-items:center; padding:0; background:transparent; border:none; position:relative; margin-top:12px;}
+  header .time-display { position:absolute; left:50%; transform:translateX(-50%); font-weight:bold; font-size:36px;}
+  .header-left { display:flex; flex-direction:column; align-items:flex-start; gap:10px; margin-left:20px; }
+  #startBtn { margin-left: 0; }
+  .btn, .endless-btn {
+    --stone-50: #fafaf9;
+    --stone-800: #292524;
+    --yellow-400: #facc15;
+    
+    font-size: 1.75rem;
+    cursor: pointer;
+    position: relative;
+    font-family: "Rubik", sans-serif;
+    font-weight: bold;
+    line-height: 1;
+    padding: 2px;
+    transform: translate(-8px, -8px);
+    outline: 4px solid transparent;
+    outline-offset: 10px;
+    border-radius: 9999px;
+    background-color: var(--stone-800);
+    color: var(--stone-800);
+    border: none;
+    transition: transform 150ms ease, box-shadow 150ms ease;
+    text-align: center;
+    box-shadow:
+      1px 1px 0 0 var(--stone-800),
+      2px 2px 0 0 var(--stone-800),
+      3px 3px 0 0 var(--stone-800),
+      4px 4px 0 0 var(--stone-800),
+      5px 5px 0 0 var(--stone-800),
+      6px 6px 0 0 var(--stone-800),
+      0 0 0 4px var(--stone-50),
+      1px 1px 0 4px var(--stone-50),
+      2px 2px 0 4px var(--stone-50),
+      3px 3px 0 4px var(--stone-50),
+      4px 4px 0 4px var(--stone-50),
+      5px 5px 0 4px var(--stone-50),
+      6px 6px 0 4px var(--stone-50),
+      7px 7px 0 4px var(--stone-50),
+      8px 8px 0 4px var(--stone-50);
+  }
+  
+  .btn:hover, .endless-btn:hover {
+    transform: translate(0, 0);
+    box-shadow: 0 0 0 4px var(--stone-50);
+  }
+  
+  .btn:active, .endless-btn:active,
+  .btn:focus-visible, .endless-btn:focus-visible {
+    outline-color: var(--yellow-400);
+  }
+  
+  .btn:focus-visible, .endless-btn:focus-visible {
+    outline-style: dashed;
+  }
+  
+  .btn > div, .endless-btn > div {
+    position: relative;
+    pointer-events: none;
+    background-color: var(--yellow-400);
+    border: 4px solid rgba(255, 255, 255, 0.3);
+    border-radius: 9999px;
+  }
+  
+  .btn > div::before, .endless-btn > div::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    opacity: 0.5;
+    background-image: 
+      radial-gradient(rgb(255 255 255 / 80%) 20%, transparent 20%),
+      radial-gradient(rgb(255 255 255 / 100%) 20%, transparent 20%);
+    background-position: 0 0, 8px 8px;
+    background-size: 16px 16px;
+    mix-blend-mode: hard-light;
+    animation: dots 0.5s infinite linear;
+  }
+  
+  .btn > div > span, .endless-btn > div > span {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem 1.75rem;
+    gap: 0.5rem;
+    filter: drop-shadow(0 -2px 0 rgba(255, 255, 255, 0.25));
+  }
+  
+  .btn > div > span:active, .endless-btn > div > span:active {
+    transform: translateY(2px);
+  }
+  
+  @keyframes dots {
+    0% {
+      background-position: 0 0, 8px 8px;
+    }
+    100% {
+      background-position: 16px 0, 24px 8px;
+    }
+  }
+  .main { display:flex; flex-direction:column; align-items:center; padding:0; height:100%; overflow:hidden; }
+  .slots { display:flex; gap:12px; margin-top:10px; margin-bottom:5px; }
+  .slot { flex:1; text-align:center; padding:var(--slot-padding, 8px 4px); border:none; border-radius:8px; min-width:var(--slot-min-width, 60px); font-weight:bold; cursor:pointer; background:transparent; transition:all 0.2s; display:flex; align-items:center; justify-content:center; position:relative; }
+  .slot img { max-width:var(--slot-image-scale, 70%); max-height:var(--slot-image-scale, 70%); object-fit:contain; }
+  .slot:hover { background:transparent; }
+  .slot:active { transform:scale(0.95); }
+  .slot.clicked { background:transparent; border:none; }
+  .slot .finger-hint { position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); width:100px; height:100px; pointer-events:none; opacity:0; z-index:5; font-size:80px; line-height:1; display:flex; align-items:center; justify-content:center; }
+  .slot .finger-hint.show { opacity:1; animation:fingerTap 1.2s infinite; }
+  @keyframes fingerTap {
+    0%, 100% { transform:translate(-50%, -50%) scale(1); }
+    50% { transform:translate(-50%, -50%) scale(0.7) translateY(8px); }
+  }
+  .cat { margin-top:var(--cat-margin-top, 10px); margin-bottom:var(--cat-margin-bottom, 10px); width:var(--cat-width, 400px); height:var(--cat-height, 480px); position:relative; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .cat > img { width:100%; height:100%; object-fit:contain; }
+  .cat.state-idle > img { content:var(--skin-idle, url('img/player_idle1.png')); }
+  .cat.state-reach > img { content:var(--skin-reach, url('img/player_idle2.png')); }
+  .cat.state-success > img { content:var(--skin-success, url('img/player_idle3.png')); }
+  .cat .paw { position:absolute; width:var(--paw-width, 120px); height:var(--paw-height, 120px); bottom:var(--paw-bottom, 100px); left:50%; transform-origin:center bottom; transform:translateX(-50%) translateY(0) rotate(0deg); opacity:0; transition:all 0.15s; z-index:10; pointer-events:none; }
+  .cat .paw img { width:100%; height:100%; object-fit:contain; }
+  .cat .paw.show { opacity:1; }
+  .cat .paw-line { display:none; }
+  .steam:disabled { opacity:0.5; cursor:not-allowed; }
+  .endless-btn { position:absolute; top:12px; right:12px; display:none; align-items:center; }
+  .endless-btn.show { display:flex; }
+  .level-info { font-size:48px; color:#fff; margin-top:0; text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
+  .status { display:flex; justify-content:center; align-items:center; gap:20px; width:var(--status-width, 90%); margin-top:var(--status-margin-top, 15px); margin-bottom:var(--status-margin-bottom, 15px); font-weight:bold; font-size:48px; color:#fff; text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
+  .circles { display:grid; grid-template-columns:repeat(3, 1fr); gap:var(--circle-gap, 12px); margin-top:var(--circle-margin-top, 20px); margin-bottom:var(--circle-margin-bottom, 100px); width:var(--circle-width, 90%); transition:opacity 0.2s ease; }
+  .circles.level2 { grid-template-columns:repeat(4, 1fr) !important; gap:var(--circle-level2-gap, 10px); width:var(--circle-level2-width, 90%); margin-top:var(--circle-level2-margin-top, 10px); margin-bottom:var(--circle-level2-margin-bottom, 200px); }
+  .circles.level2 .circle img { width:var(--circle-level2-image-scale, 60%); height:var(--circle-level2-image-scale, 60%); object-fit:contain; }
+  .circles.level3 { grid-template-columns:repeat(6, 1fr) !important; gap:var(--circle-level3-gap, 8px); width:var(--circle-level3-width, 95%); margin-bottom:var(--circle-level3-margin-bottom, 280px); }
+  .circles.level3 .circle img { width:var(--circle-level3-image-scale, 60%); height:var(--circle-level3-image-scale, 60%); object-fit:contain; }
+  .circle { aspect-ratio:1; border:none; border-radius:50%; display:flex; align-items:center; justify-content:center; user-select:none; transition:all 0.3s; font-size:14px; background:transparent; padding:var(--circle-padding, 8px); }
+  .circle img { width:var(--circle-image-scale, 70%); height:var(--circle-image-scale, 70%); object-fit:contain; }
+  .circles.level2 .circle { font-size:12px; padding:var(--circle-level2-padding, 6px); }
+  .circle.touched { background:transparent; border:none; transform:scale(1.1); box-shadow:none; }
+  .cat.react { animation:catReact 0.4s ease-in-out; }
+  @keyframes catReact {
+    0%, 100% { transform:scale(1) translateY(0); }
+    25% { transform:scale(1.05) translateY(-3px); }
+    50% { transform:scale(0.98) translateY(2px); }
+    75% { transform:scale(1.02) translateY(-1px); }
+  }
+  .cat .eye.react { animation:eyeBlink 0.3s ease-in-out; }
+  @keyframes eyeBlink {
+    0%, 100% { height:11px; }
+    50% { height:2px; }
+  }
+  .steam { position:absolute; bottom:var(--steam-bottom, 18px); left:50%; transform:translateX(-50%); background:transparent; border:none; padding:0; cursor:pointer; width:var(--steam-width, 300px); height:var(--steam-height, 120px); display:flex; flex-direction:column; align-items:center; }
+  .steam img { width:80%; height:80%; object-fit:contain; }
+  .steam:active { transform:translateX(-50%) translateY(2px); }
+  .steam-hint { font-size:16px; color:#fff; margin-top:5px; white-space:nowrap; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
+  .status { display:flex; justify-content:center; width:90%; margin-top:15px; margin-bottom:15px; font-weight:bold; }
+  .toast { position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); padding:12px 18px; background:rgba(0,0,0,0.7); color:#fff; border-radius:10px; opacity:0; transition:opacity .3s; pointer-events:none; }
+  .toast.show { opacity:1; }
+  .modal-overlay { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); display:none; align-items:center; justify-content:center; z-index:1000; }
+  .modal-overlay.show { display:flex; }
+  .modal { background:#fff; border-radius:20px; padding:30px 40px; max-width:500px; width:80%; text-align:center; box-shadow:0 10px 40px rgba(0,0,0,0.3); animation:modalSlideIn 0.3s ease-out; }
+  @keyframes modalSlideIn {
+    from { transform:translateY(-50px); opacity:0; }
+    to { transform:translateY(0); opacity:1; }
+  }
+  .modal-title { font-size:28px; font-weight:bold; color:#333; margin-bottom:20px; }
+  .modal-message { font-size:20px; color:#666; margin-bottom:30px; line-height:1.6; }
+  .modal-button { background:#facc15; color:#292524; border:none; padding:12px 40px; font-size:20px; font-weight:bold; border-radius:25px; cursor:pointer; transition:all 0.3s; box-shadow:0 4px 10px rgba(250, 204, 21, 0.3); }
+  .modal-button:hover { background:#fdd835; transform:translateY(-2px); box-shadow:0 6px 15px rgba(250, 204, 21, 0.4); }
+  .modal-button:active { transform:translateY(0); }
+</style>
+</head>
+<body>
+<div class="game-container">
+<div class="game">
+  <header>
+    <div class="header-left">
+      <button id="startBtn" class="btn"><div><span>开始</span></div></button>
+      <button id="shopBtn" class="btn" style="font-size:1.2rem; padding:1px;"><div><span>皮肤商店</span></div></button>
+    </div>
+    <div class="time-display">倒计时：<span id="time">20</span>s</div>
+    <button id="endlessBtn" class="endless-btn"><div><span>无尽回廊</span></div></button>
+  </header>
+  <div class="main">
+    <div class="slots">
+      <div class="slot" id="need1">-</div>
+      <div class="slot" id="need2">-</div>
+      <div class="slot" id="need3">-</div>
+    </div>
+    <div class="cat state-idle">
+      <img src="img/player_idle1.png" alt="猫咪">
+      <div class="paw-line"></div>
+      <div class="paw"><img src="img/player_hand.png" alt="猫爪"></div>
+    </div>
+    <div class="status">
+      <div>匹配：<span id="hit">0</span>/<span id="target">0</span></div>
+      <div class="level-info">关卡：<span id="level">1</span></div>
+    </div>
+    <div class="circles" id="pool"></div>
+  </div>
+  <button class="steam" id="steamBtn">
+    <img src="img/pic_zhengbang.png" alt="蒸蚌">
+    <div class="steam-hint">（空格）</div>
+  </button>
+  <div class="toast" id="toast"></div>
+</div>
+</div>
+
+<!-- 游戏失败弹窗 -->
+<div class="modal-overlay" id="failureModal">
+  <div class="modal">
+    <div class="modal-title">游戏失败</div>
+    <div class="modal-message" id="failureMessage">没关系，再试一次吧！</div>
+    <button class="modal-button" id="confirmButton">确定</button>
+  </div>
+</div>
+
+<!-- 进入下一关弹窗 -->
+<div class="modal-overlay" id="nextLevelModal">
+  <div class="modal">
+    <div class="modal-title">恭喜通关！</div>
+    <div class="modal-message" id="nextLevelMessage">准备进入下一关</div>
+    <button class="modal-button" id="nextLevelButton">进入下一关</button>
+  </div>
+</div>
+
+<!-- 皮肤商店弹窗 -->
+<div class="modal-overlay" id="shopModal">
+  <div class="modal" style="max-width:600px; width:90%;">
+    <div class="modal-title">皮肤商店</div>
+    <div class="modal-message" style="margin-bottom:10px;">当前积分：<span id="shopScore" style="font-weight:bold; color:#facc15;">0</span></div>
+    <div id="skinList" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:15px; margin-top:20px;">
+      <!-- 皮肤选项将通过JavaScript动态生成 -->
+    </div>
+    <button class="modal-button" id="closeShopButton" style="margin-top:20px;">关闭</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  // ==================== 游戏配置 ====================
+  
+  // 词条列表
+  const items = ["萝卜","鸡蛋","红包","米老鼠","鼠标","纸巾"];
+  
+  // 词条图片映射
+  const itemImages = {
+    "萝卜": "img/pic_carrot.png",
+    "鸡蛋": "img/pic_egg.png",
+    "红包": "img/pic_hongbao.png",
+    "米老鼠": "img/pic_milaoshu.png",
+    "鼠标": "img/pic_mouse.png",
+    "纸巾": "img/pic_tissue.png"
+  };
+  
+  // 词条音效映射
+  const itemSounds = {
+    "萝卜": "music/carrot.mp3",
+    "鸡蛋": "music/egg.mp3",
+    "红包": "music/hongbao.mp3",
+    "米老鼠": "music/milaoshu.mp3",
+    "鼠标": "music/mouse.mp3",
+    "纸巾": "music/tissue.mp3"
+  };
+  
+  // 蒸蚌音效
+  const steamSound = "music/zhhengbang.mp3";
+  
+  // 皮肤配置
+  const skins = [
+    {
+      id: 'default',
+      name: '默认皮肤',
+      idle: 'img/player_idle1.png',
+      reach: 'img/player_idle2.png',
+      success: 'img/player_idle3.png',
+      price: 0,
+      unlocked: true
+    },
+    {
+      id: 'cool',
+      name: '酷炫皮肤',
+      idle: 'img/player_idle1.png',
+      reach: 'img/player_idle2.png',
+      success: 'img/player_idle3.png',
+      price: 10,
+      unlocked: false,
+      filter: 'hue-rotate(180deg) saturate(1.2)'
+    },
+    {
+      id: 'warm',
+      name: '温暖皮肤',
+      idle: 'img/player_idle1.png',
+      reach: 'img/player_idle2.png',
+      success: 'img/player_idle3.png',
+      price: 15,
+      unlocked: false,
+      filter: 'hue-rotate(30deg) brightness(1.1)'
+    },
+    {
+      id: 'vintage',
+      name: '复古皮肤',
+      idle: 'img/player_idle1.png',
+      reach: 'img/player_idle2.png',
+      success: 'img/player_idle3.png',
+      price: 20,
+      unlocked: false,
+      filter: 'sepia(0.5) contrast(1.1)'
+    },
+    {
+      id: 'neon',
+      name: '霓虹皮肤',
+      idle: 'img/player_idle1.png',
+      reach: 'img/player_idle2.png',
+      success: 'img/player_idle3.png',
+      price: 25,
+      unlocked: false,
+      filter: 'hue-rotate(270deg) saturate(1.5) brightness(1.2)'
+    },
+    {
+      id: 'golden',
+      name: '黄金皮肤',
+      idle: 'img/player_idle1.png',
+      reach: 'img/player_idle2.png',
+      success: 'img/player_idle3.png',
+      price: 30,
+      unlocked: false,
+      filter: 'hue-rotate(45deg) saturate(1.3) brightness(1.15)'
+    }
+  ];
+  
+  // 关卡配置
+  const levels = [
+    { topCount: 1, poolCount: 3, time: 20, target: 3 }, // 第1关
+    { topCount: 2, poolCount: 4, time: 30, target: 4 }, // 第2关
+    { topCount: 3, poolCount: 6, time: 60, target: 6 }  // 第3关
+  ];
+  
+  // 元素位置和大小配置 - 按关卡分别配置
+  const levelConfigs = {
+    // 第一关配置
+    level1: {
+      // 猫咪配置
+      cat: {
+        width: 400,
+        height: 480,
+        marginTop: -40,  // 向上移动，保持与下方词条相对位置不变
+        marginBottom: 10
+      },
+      
+      // 上方词条配置
+      topSlot: {
+        padding: "8px 4px",
+        minWidth: 60,
+        imageScale: 1.2  // 图片缩放比例 (120%) - 放大2倍
+      },
+      
+      // 下方词条配置
+      bottomCircle: {
+        padding: 8,  // 圆形词条内边距
+        imageScale: 0.6,  // 图片缩放比例 (60%) - 统一大小
+        gap: 15,  // 词条之间的间距 - 增加间距避免遮挡
+        width: "90%",  // 容器宽度
+        marginTop: -10,  // 距离上方元素的上边距（向上移动20像素：10-20=-10）
+        marginBottom: 150  // 距离下方元素的下边距
+      },
+      
+      // 状态栏配置
+      status: {
+        marginTop: 5,  // 向上移动，与猫咪保持相对位置
+        marginBottom: 10,  // 减少间距
+        width: "90%"
+      }
+    },
+    
+    // 第二关配置
+    level2: {
+      // 猫咪配置
+      cat: {
+        width: 400,
+        height: 480,
+        marginTop: -40,  // 向上移动，保持与下方词条相对位置不变
+        marginBottom: 10
+      },
+      
+      // 上方词条配置
+      topSlot: {
+        padding: "8px 4px",
+        minWidth: 60,
+        imageScale: 1.2  // 图片缩放比例 (120%) - 放大2倍
+      },
+      
+      // 下方词条配置
+      bottomCircle: {
+        padding: 6,  // 圆形词条内边距 - 减少padding避免遮挡
+        gap: 10,  // 词条之间的间距 - 调整间距避免遮挡
+        width: "90%",  // 容器宽度 - 增加宽度以容纳4个词条并排
+        marginTop: 6,  // 距离上方元素的上边距
+        marginBottom: 100,  // 距离下方元素的下边距
+        imageScale: 1.0  // 图片缩放比例 (100%) - 放大1倍
+      },
+      
+      // 状态栏配置
+      status: {
+        marginTop: 5,  // 向上移动，与猫咪保持相对位置
+        marginBottom: 10,  // 减少间距
+        width: "90%"
+      }
+    },
+    
+    // 第三关配置
+    level3: {
+      // 猫咪配置
+      cat: {
+        width: 400,
+        height: 480,
+        marginTop: -40,  // 向上移动，保持与下方词条相对位置不变
+        marginBottom: 10
+      },
+      
+      // 上方词条配置
+      topSlot: {
+        padding: "8px 4px",
+        minWidth: 60,
+        imageScale: 1.2  // 图片缩放比例 (120%) - 放大2倍
+      },
+      
+      // 下方词条配置
+      bottomCircle: {
+        padding: 6,  // 圆形词条内边距 - 减少padding避免遮挡
+        imageScale: 1.0,  // 图片缩放比例 (100%) - 放大1倍
+        gap: 8,  // 词条之间的间距 - 调整间距避免遮挡
+        width: "95%",  // 容器宽度 - 增加宽度以容纳6个词条并排
+        marginTop: 10,  // 距离上方元素的上边距
+        marginBottom: 200  // 距离下方元素的下边距
+      },
+      
+      // 状态栏配置
+      status: {
+        marginTop: 5,  // 向上移动，与猫咪保持相对位置
+        marginBottom: 10,  // 减少间距
+        width: "90%"
+      }
+    }
+  };
+  
+  // 全局通用配置（所有关卡共用）
+  const elementConfig = {
+    // 初始状态猫咪配置（未开始游戏时）
+    initialCat: {
+      width: 400,
+      height: 480,
+      marginTop: -40,  // 初始状态猫咪位置
+      marginBottom: 10
+    },
+    
+    // 蒸蚌按钮配置
+    steamButton: {
+      width: 480,  // 缩小为原来的0.8倍 (600 * 0.8)
+      height: 192,  // 缩小为原来的0.8倍 (240 * 0.8)
+      bottom: 18
+    },
+    
+    // 猫爪配置
+    paw: {
+      width: 120,
+      height: 120,
+      bottom: 100  // 距离猫咪底部的距离
+    }
+  };
+  
+  // ==================== 游戏逻辑 ====================
+  
+  // 应用配置到CSS变量
+  function applyElementConfig() {
+    if (typeof levelConfigs === 'undefined' || typeof elementConfig === 'undefined') {
+      return;
+    }
+    
+    const root = document.documentElement;
+    
+    // 获取当前关卡配置（如果是无尽模式，使用第3关配置）
+    const levelKey = isEndlessMode ? 'level3' : ('level' + currentLevel);
+    const levelConfig = levelConfigs[levelKey] || levelConfigs.level1;
+    const globalConfig = elementConfig;
+    
+    // 猫咪配置 - 根据游戏状态选择不同的配置
+    // 初始状态（未开始游戏）使用 elementConfig.initialCat
+    // 游戏进行中（各关卡）使用对应关卡的 levelConfig.cat
+    let catConfig;
+    if (!active && globalConfig.initialCat) {
+      // 初始状态：使用初始猫咪配置
+      catConfig = globalConfig.initialCat;
+    } else if (levelConfig && levelConfig.cat) {
+      // 游戏进行中：使用当前关卡的猫咪配置
+      catConfig = levelConfig.cat;
+    }
+    
+    if (catConfig) {
+      const catMarginTop = catConfig.marginTop + 'px';
+      root.style.setProperty('--cat-width', catConfig.width + 'px', 'important');
+      root.style.setProperty('--cat-height', catConfig.height + 'px', 'important');
+      root.style.setProperty('--cat-margin-top', catMarginTop, 'important');
+      root.style.setProperty('--cat-margin-bottom', catConfig.marginBottom + 'px', 'important');
+      
+      // 同时直接设置到元素上，确保生效
+      const catElement = document.querySelector('.cat');
+      if (catElement) {
+        catElement.style.marginTop = catMarginTop;
+        catElement.style.width = catConfig.width + 'px';
+        catElement.style.height = catConfig.height + 'px';
+        catElement.style.marginBottom = catConfig.marginBottom + 'px';
+      }
+    }
+    
+    // 上方词条配置
+    if (levelConfig.topSlot) {
+      root.style.setProperty('--slot-padding', levelConfig.topSlot.padding);
+      root.style.setProperty('--slot-min-width', levelConfig.topSlot.minWidth + 'px');
+      root.style.setProperty('--slot-image-scale', (levelConfig.topSlot.imageScale * 100) + '%');
+    }
+    
+    // 下方词条配置
+    if (levelConfig.bottomCircle) {
+      const bottomCircle = levelConfig.bottomCircle;
+      root.style.setProperty('--circle-padding', bottomCircle.padding + 'px');
+      if (bottomCircle.imageScale !== undefined) {
+        root.style.setProperty('--circle-image-scale', (bottomCircle.imageScale * 100) + '%');
+      }
+      root.style.setProperty('--circle-gap', bottomCircle.gap + 'px');
+      root.style.setProperty('--circle-margin-top', bottomCircle.marginTop + 'px');
+      root.style.setProperty('--circle-margin-bottom', bottomCircle.marginBottom + 'px');
+      if (bottomCircle.width !== undefined) {
+        root.style.setProperty('--circle-width', bottomCircle.width);
+      }
+      
+      // 第二关特殊样式
+      if (currentLevel === 2) {
+        root.style.setProperty('--circle-level2-padding', bottomCircle.padding + 'px');
+        root.style.setProperty('--circle-level2-gap', bottomCircle.gap + 'px');
+        root.style.setProperty('--circle-level2-width', bottomCircle.width);
+        root.style.setProperty('--circle-level2-margin-top', bottomCircle.marginTop + 'px');
+        root.style.setProperty('--circle-level2-margin-bottom', bottomCircle.marginBottom + 'px');
+        if (bottomCircle.imageScale !== undefined) {
+          root.style.setProperty('--circle-level2-image-scale', (bottomCircle.imageScale * 100) + '%');
+        }
+      }
+      
+      // 第三关特殊样式
+      if (currentLevel === 3 || isEndlessMode) {
+        root.style.setProperty('--circle-level3-margin-bottom', bottomCircle.marginBottom + 'px');
+        root.style.setProperty('--circle-level3-gap', bottomCircle.gap + 'px');
+        root.style.setProperty('--circle-level3-width', bottomCircle.width);
+        if (bottomCircle.imageScale !== undefined) {
+          root.style.setProperty('--circle-level3-image-scale', (bottomCircle.imageScale * 100) + '%');
+        }
+      }
+    }
+    
+    // 状态栏配置
+    if (levelConfig.status) {
+      root.style.setProperty('--status-margin-top', levelConfig.status.marginTop + 'px');
+      root.style.setProperty('--status-margin-bottom', levelConfig.status.marginBottom + 'px');
+      root.style.setProperty('--status-width', levelConfig.status.width);
+    }
+    
+    // 蒸蚌按钮配置（全局配置）
+    if (globalConfig.steamButton) {
+      root.style.setProperty('--steam-width', globalConfig.steamButton.width + 'px');
+      root.style.setProperty('--steam-height', globalConfig.steamButton.height + 'px');
+      root.style.setProperty('--steam-bottom', globalConfig.steamButton.bottom + 'px');
+    }
+    
+    // 猫爪配置（全局配置）
+    if (globalConfig.paw) {
+      root.style.setProperty('--paw-width', globalConfig.paw.width + 'px');
+      root.style.setProperty('--paw-height', globalConfig.paw.height + 'px');
+      root.style.setProperty('--paw-bottom', globalConfig.paw.bottom + 'px');
+    }
+  }
+  
+  const poolEl = document.getElementById("pool");
+  const targetsEls = [document.getElementById("need1"), document.getElementById("need2"), document.getElementById("need3")];
+  const hitEl = document.getElementById("hit");
+  const targetEl = document.getElementById("target");
+  const levelEl = document.getElementById("level");
+  const timeEl = document.getElementById("time");
+  const toast = document.getElementById("toast");
+  const startBtn = document.getElementById("startBtn");
+  const endlessBtn = document.getElementById("endlessBtn");
+  const steamBtn = document.getElementById("steamBtn");
+  const catEl = document.querySelector(".cat");
+  const catImgEl = document.querySelector(".cat img");
+  const pawEl = document.querySelector(".cat .paw");
+  const failureModal = document.getElementById("failureModal");
+  const failureMessage = document.getElementById("failureMessage");
+  const confirmButton = document.getElementById("confirmButton");
+  const nextLevelModal = document.getElementById("nextLevelModal");
+  const nextLevelMessage = document.getElementById("nextLevelMessage");
+  const nextLevelButton = document.getElementById("nextLevelButton");
+  const shopBtn = document.getElementById("shopBtn");
+  const shopModal = document.getElementById("shopModal");
+  const shopScore = document.getElementById("shopScore");
+  const skinList = document.getElementById("skinList");
+  const closeShopButton = document.getElementById("closeShopButton");
+
+  let timer = null;
+  let timeLeft = 20;
+  let currentLevel = 1;
+  let correctMatches = 0;
+  let active = false;
+  let isEndlessMode = false;
+  let endlessScore = 0;
+  let totalScore = 0;  // 总积分（基于所有匹配数）
+  let currentSkin = 'default';  // 当前使用的皮肤
+  
+  // 立即应用配置（在变量定义之后）
+  applyElementConfig();
+  
+  // 在DOM加载完成后强制应用配置，确保初始状态猫咪位置正确
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() {
+      setTimeout(function() {
+        // 确保使用初始状态配置
+        const originalActive = active;
+        active = false;  // 设置为初始状态
+        applyElementConfig();
+        // 初始化初始状态的词条
+        initInitialTargets();
+        active = originalActive;
+        
+        // 页面加载完成后开始播放背景音乐（全程播放）
+        bgm.play().catch(err => {
+          console.warn("背景音乐播放失败:", err);
+        });
+      }, 100);
+    });
+  } else {
+    // DOM已经加载完成，直接应用
+    setTimeout(function() {
+        const originalActive = active;
+        active = false;  // 设置为初始状态
+        applyElementConfig();
+        // 初始化初始状态的词条
+        initInitialTargets();
+        active = originalActive;
+        
+        // 页面加载完成后开始播放背景音乐（全程播放）
+        bgm.play().catch(err => {
+          console.warn("背景音乐播放失败:", err);
+        });
+    }, 100);
+  }
+  let playerClickedItem = null;
+  let catTouchedItem = null;
+  let circleElements = [];
+  let clickCooldown = false;
+  let steamCooldown = false;
+  let unlockedEndless = false;
+  
+  // 背景音乐
+  const bgm = new Audio("music/BGM.mp3");
+  bgm.loop = true;  // 循环播放
+  bgm.volume = 0.5;  // 音量设置为50%
+
+  // 从localStorage加载无尽回廊最高分
+  let endlessHighScore = parseInt(localStorage.getItem('endlessHighScore') || '0');
+
+  function toastMsg(msg) {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    setTimeout(()=>toast.classList.remove("show"), 1500);
+  }
+
+  function checkEndlessUnlock() {
+    if (!unlockedEndless) {
+      unlockedEndless = true;
+      localStorage.setItem('unlockedEndless', 'true');
+      endlessBtn.classList.add("show");
+      toastMsg("无尽回廊已解锁！");
+    }
+  }
+
+  // 初始化初始状态的词条（未开始游戏时显示3个随机词条）
+  function initInitialTargets() {
+    // 随机选择3个词条
+    const shuffled = [...items].sort(()=>Math.random()-0.5);
+    const topItems = shuffled.slice(0, 3);
+    
+    // 显示上方词条（初始状态不可点击）
+    targetsEls.forEach((el, i)=>{
+      if (i < 3) {
+        el.innerHTML = "";
+        const img = document.createElement("img");
+        img.src = itemImages[topItems[i]];
+        img.alt = topItems[i];
+        el.appendChild(img);
+        el.style.display = "flex";
+        el.classList.remove("clicked");
+        el.onclick = null;  // 初始状态不可点击
+        el.style.cursor = "default";  // 鼠标样式改为默认
+      } else {
+        el.style.display = "none";
+      }
+    });
+  }
+
+  function pickTargets() {
+    const config = isEndlessMode ? levels[2] : levels[currentLevel - 1];
+    const topCount = config.topCount;
+    
+    // 随机选择上方词条
+    const shuffled = [...items].sort(()=>Math.random()-0.5);
+    const topItems = shuffled.slice(0, topCount);
+    
+    // 显示上方词条
+    targetsEls.forEach((el, i)=>{
+      if (i < topCount) {
+        el.innerHTML = "";
+        const img = document.createElement("img");
+        img.src = itemImages[topItems[i]];
+        img.alt = topItems[i];
+        el.appendChild(img);
+        
+        // 第一关添加手指点击提示动画
+        if (currentLevel === 1 && !isEndlessMode) {
+          const fingerHint = document.createElement("div");
+          fingerHint.className = "finger-hint show";
+          fingerHint.textContent = "👆";  // 使用emoji手指图标
+          el.appendChild(fingerHint);
+          
+          // 点击后移除手指提示
+          const removeFingerHint = () => {
+            const hint = el.querySelector(".finger-hint");
+            if (hint) {
+              hint.classList.remove("show");
+              setTimeout(() => hint.remove(), 300);
+            }
+          };
+          el.addEventListener("click", removeFingerHint, { once: true });
+        }
+        
+        el.style.display = "flex";
+        el.classList.remove("clicked");
+        el.onclick = ()=>handleSlotClick(topItems[i], el);
+        el.style.cursor = "pointer";  // 游戏进行中可以点击
+      } else {
+        el.style.display = "none";
+      }
+    });
+  }
+
+  function buildPool() {
+    poolEl.innerHTML = "";
+    circleElements = [];
+    const config = isEndlessMode ? levels[2] : levels[currentLevel - 1];
+    const poolCount = config.poolCount;
+    
+    // 获取当前显示的上方词条（从图片alt属性获取）
+    const topItems = [];
+    targetsEls.forEach((el, i)=>{
+      if (el.style.display !== "none") {
+        const img = el.querySelector("img");
+        if (img && img.alt) {
+          topItems.push(img.alt);
+        }
+      }
+    });
+    
+    // 确保匹配词条中包含所有上方词条
+    const poolItems = [...topItems];
+    const remaining = [...items].filter(item => !topItems.includes(item));
+    const shuffled = remaining.sort(()=>Math.random()-0.5);
+    
+    // 补充到指定数量
+    while (poolItems.length < poolCount && shuffled.length > 0) {
+      const nextItem = shuffled[poolItems.length - topItems.length] || shuffled[0];
+      if (nextItem && itemImages[nextItem]) {
+        poolItems.push(nextItem);
+      } else {
+        // 如果shuffled用完了，从items中随机选择
+        const randomItem = items[Math.floor(Math.random() * items.length)];
+        if (randomItem && itemImages[randomItem] && !poolItems.includes(randomItem)) {
+          poolItems.push(randomItem);
+        }
+      }
+    }
+    
+    // 打乱顺序
+    const finalPool = poolItems.sort(()=>Math.random()-0.5).slice(0, poolCount).filter(name => name && itemImages[name]);
+    
+    // 调整grid布局和样式
+    poolEl.classList.remove("level2", "level3");
+    if (poolCount === 3) {
+      poolEl.style.gridTemplateColumns = "repeat(3, 1fr)";
+      // 第一关不需要特殊类
+    } else if (poolCount === 4) {
+      // 第二关：4个词条并排排列
+      poolEl.style.gridTemplateColumns = "repeat(4, 1fr)";
+      poolEl.classList.add("level2");
+    } else {
+      // 第三关和无尽回廊：6个词条并排排列
+      poolEl.style.gridTemplateColumns = "repeat(6, 1fr)";
+      if (currentLevel === 3 || isEndlessMode) {
+        poolEl.classList.add("level3");
+      }
+    }
+    
+    // 使用 DocumentFragment 批量创建元素，减少重排重绘
+    const fragment = document.createDocumentFragment();
+    finalPool.forEach((name, index)=>{
+      if (!name || !itemImages[name]) {
+        console.warn("Invalid item name:", name);
+        return;
+      }
+      const btn = document.createElement("div");
+      btn.className = "circle";
+      const img = document.createElement("img");
+      img.src = itemImages[name];
+      img.alt = name;
+      img.onerror = function() {
+        console.error("Failed to load image:", itemImages[name]);
+        this.style.display = "none";
+      };
+      btn.appendChild(img);
+      btn.dataset.item = name;
+      btn.dataset.index = index;
+      circleElements.push(btn);
+      fragment.appendChild(btn);
+    });
+    // 一次性添加到DOM，只触发一次重排
+    poolEl.appendChild(fragment);
+  }
+
+  // 播放音效函数
+  function playSound(soundPath) {
+    if (!soundPath) return;
+    try {
+      const audio = new Audio(soundPath);
+      audio.volume = 0.7; // 设置音量为70%
+      audio.play().catch(err => {
+        console.warn("音效播放失败:", err);
+      });
+    } catch (err) {
+      console.warn("音效加载失败:", err);
+    }
+  }
+
+  function handleSlotClick(item, slotEl) {
+    if (!active || clickCooldown) return;
+    
+    // 播放对应词条音效
+    if (itemSounds && itemSounds[item]) {
+      playSound(itemSounds[item]);
+    }
+    
+    // 冷却时间
+    clickCooldown = true;
+    setTimeout(()=>{ clickCooldown = false; }, 200);
+    
+    // 重置之前的状态
+    targetsEls.forEach(el=>{
+      if (el.style.display !== "none") {
+        el.classList.remove("clicked");
+      }
+    });
+    circleElements.forEach(el=>el.classList.remove("touched"));
+    playerClickedItem = null;
+    catTouchedItem = null;
+    
+    // 标记点击的词条
+    slotEl.classList.add("clicked");
+    playerClickedItem = item;
+    
+    // 切换猫咪状态为伸爪状态
+    if (catEl && catImgEl) {
+      catEl.classList.remove("state-idle", "state-success");
+      catEl.classList.add("state-reach");
+      catImgEl.src = "img/player_idle2.png";
+    }
+    
+    // 猫咪伸出爪子随机摸下面的词条
+    const randomIndex = Math.floor(Math.random() * circleElements.length);
+    const touchedCircle = circleElements[randomIndex];
+    catTouchedItem = touchedCircle.dataset.item;
+    
+    // 计算猫爪位置，使其顶端放在下方词条的上部
+    setTimeout(()=>{
+      const gameRect = document.querySelector(".game").getBoundingClientRect();
+      const poolRect = poolEl.getBoundingClientRect();
+      const circleRect = touchedCircle.getBoundingClientRect();
+      const catEl = document.querySelector(".cat");
+      const catRect = catEl.getBoundingClientRect();
+      
+      // 计算相对于游戏容器的位置
+      const circleCenterX = circleRect.left + circleRect.width / 2 - gameRect.left;
+      const catCenterX = catRect.left + catRect.width / 2 - gameRect.left;
+      const offsetX = circleCenterX - catCenterX;
+      
+      // 计算垂直距离：从猫咪底部到词条中心
+      const catBottom = catRect.bottom - gameRect.top;
+      const circleCenterY = circleRect.top + circleRect.height / 2 - gameRect.top;
+      const deltaY = circleCenterY - catBottom;
+      
+      // 计算旋转角度，让猫爪指向词条（从猫咪底部指向词条中心）
+      const angle = Math.atan2(deltaY, offsetX) * (180 / Math.PI);
+      
+      // 设置猫爪位置和旋转，让猫爪从猫咪底部伸出来指向词条
+      pawEl.style.left = `calc(50% + ${offsetX}px)`;
+      pawEl.style.transform = `translateX(-50%) translateY(${deltaY}px) rotate(${angle}deg)`;
+      
+      // 显示爪子动画（加速）
+      pawEl.classList.add("show");
+    }, 10);
+    
+    setTimeout(()=>{
+      touchedCircle.classList.add("touched");
+    }, 80);  // 从150ms加快到80ms
+    
+    setTimeout(()=>{
+      pawEl.classList.remove("show");
+      // 重置位置
+      pawEl.style.left = "";
+      pawEl.style.transform = "";
+      // 恢复猫咪待机状态（如果还没有切换到成功状态）
+      if (catEl && catImgEl && !catEl.classList.contains("state-success")) {
+        catEl.classList.remove("state-reach");
+        catEl.classList.add("state-idle");
+        catImgEl.src = "img/player_idle1.png";
+      }
+    }, 400);  // 从800ms加快到400ms
+  }
+
+  function handleSteam() {
+    if (!active || steamCooldown) return;
+    
+    if (playerClickedItem === null || catTouchedItem === null) {
+      toastMsg("请先点击上方词条！");
+      return;
+    }
+    
+    // 播放蒸蚌音效
+    if (steamSound) {
+      playSound(steamSound);
+    }
+    
+    // 冷却时间
+    steamCooldown = true;
+    setTimeout(()=>{ steamCooldown = false; }, 300);
+    
+    // 检查是否匹配
+    if (playerClickedItem === catTouchedItem) {
+      // 匹配成功，切换猫咪为成功状态
+      if (catEl && catImgEl) {
+        catEl.classList.remove("state-idle", "state-reach");
+        catEl.classList.add("state-success");
+        catImgEl.src = "img/player_idle3.png";
+        setTimeout(()=>{
+          catEl.classList.remove("state-success");
+          catEl.classList.add("state-idle");
+          catImgEl.src = "img/player_idle1.png";
+        }, 500);
+      }
+      
+      // 匹配成功
+      correctMatches++;
+      totalScore++;  // 增加总积分
+      hitEl.textContent = correctMatches;
+      
+      // 保存积分到本地存储
+      localStorage.setItem('catGameTotalScore', totalScore.toString());
+      
+      if (isEndlessMode) {
+        endlessScore++;
+        toastMsg("蒸蚌成功！得分：" + endlessScore);
+      } else {
+        toastMsg("蒸蚌成功！" + correctMatches + "/" + (isEndlessMode ? "∞" : levels[currentLevel - 1].target));
+      }
+      
+      // 检查是否完成关卡目标
+      const config = isEndlessMode ? levels[2] : levels[currentLevel - 1];
+      if (!isEndlessMode && correctMatches >= config.target) {
+        // 完成关卡
+        if (currentLevel < 3) {
+          // 暂停游戏，显示进入下一关弹窗
+          active = false;
+          if (timer) {
+            clearInterval(timer);
+            timer = null;
+          }
+          nextLevelMessage.textContent = "恭喜完成第" + currentLevel + "关！准备进入第" + (currentLevel + 1) + "关";
+          nextLevelModal.classList.add("show");
+          return;
+        } else {
+          // 通关第3关，解锁无尽回廊
+          checkEndlessUnlock();
+          endGame("恭喜通关！无尽回廊已解锁！");
+          return;
+        }
+      }
+      
+      // 重置状态，准备下一轮
+      setTimeout(()=>{
+        targetsEls.forEach(el=>{
+          if (el.style.display !== "none") {
+            el.classList.remove("clicked");
+          }
+        });
+        circleElements.forEach(el=>el.classList.remove("touched"));
+        playerClickedItem = null;
+        catTouchedItem = null;
+        pickTargets();
+        buildPool();
+      }, 500);
+    } else {
+      // 不匹配，游戏结束
+      if (isEndlessMode) {
+        // 无尽模式：保存最高分
+        if (endlessScore > endlessHighScore) {
+          endlessHighScore = endlessScore;
+          localStorage.setItem('endlessHighScore', endlessHighScore.toString());
+          endGame("游戏结束！得分：" + endlessScore + "（新纪录！）");
+        } else {
+          endGame("游戏结束！得分：" + endlessScore + "（最高：" + endlessHighScore + "）");
+        }
+      } else {
+        endGame("没关系，再试一次吧！", true);  // 第二个参数表示是游戏失败
+      }
+    }
+  }
+
+  function tick() {
+    // 如果游戏已结束，直接返回
+    if (!active) return;
+    
+    // 先减1
+    timeLeft--;
+    
+    // 更新显示
+    timeEl.textContent = Math.max(0, timeLeft);
+    
+    // 检查时间是否已到
+    if (timeLeft <= 0) {
+      // 时间已到，结束游戏
+      endGameByTime();
+      return;
+    }
+  }
+
+  function endGameByTime() {
+    // 如果游戏已结束，直接返回，避免重复提示
+    if (!active) return;
+    
+    if (isEndlessMode) {
+      // 无尽模式：保存最高分
+      if (endlessScore > endlessHighScore) {
+        endlessHighScore = endlessScore;
+        localStorage.setItem('endlessHighScore', endlessHighScore.toString());
+        endGame("时间到！得分：" + endlessScore + "（新纪录！）");
+      } else {
+        endGame("时间到！得分：" + endlessScore + "（最高：" + endlessHighScore + "）");
+      }
+    } else {
+      endGame("时间到了，别灰心，继续加油！", true);  // 第二个参数表示是游戏失败
+    }
+  }
+
+  function startLevel(level) {
+    // 先清除旧的定时器，避免多个定时器同时运行
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+    
+    const config = levels[level - 1];
+    timeLeft = config.time;
+    correctMatches = 0;
+    currentLevel = level;
+    levelEl.textContent = level;
+    targetEl.textContent = config.target;
+    hitEl.textContent = correctMatches;
+    timeEl.textContent = timeLeft;
+    active = true;
+    
+    // 使用 requestAnimationFrame 优化DOM更新，避免卡顿
+    // 先隐藏池子，避免中间状态闪烁
+    if (poolEl) {
+      poolEl.style.opacity = '0';
+    }
+    
+    // 将DOM操作延迟到下一个渲染帧，避免阻塞主线程
+    requestAnimationFrame(() => {
+      pickTargets();
+      buildPool();
+      
+      // 确保配置已应用
+      if (typeof applyElementConfig === 'function') {
+        applyElementConfig();
+      }
+      
+      // 在下一个帧显示池子，确保DOM已更新
+      requestAnimationFrame(() => {
+        if (poolEl) {
+          poolEl.style.opacity = '1';
+        }
+      });
+    });
+    
+    timer = setInterval(tick, 1000);
+    
+    // 确保背景音乐正在播放（如果暂停了则继续播放）
+    if (bgm.paused) {
+      bgm.play().catch(err => {
+        console.warn("背景音乐播放失败:", err);
+      });
+    }
+    
+    toastMsg("第" + level + "关开始！");
+  }
+
+  function startGame() {
+    if (active) return;
+    
+    // 先清除旧的定时器，避免多个定时器同时运行
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+    
+    // 确保配置已应用
+    if (typeof applyElementConfig === 'function') {
+      applyElementConfig();
+    }
+    
+    isEndlessMode = false;
+    currentLevel = 1;
+    correctMatches = 0;
+    playerClickedItem = null;
+    catTouchedItem = null;
+    levelEl.textContent = "1";
+    startLevel(1);
+  }
+
+  function startEndless() {
+    if (active) return;
+    
+    // 先清除旧的定时器，避免多个定时器同时运行
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+    
+    // 确保配置已应用
+    if (typeof applyElementConfig === 'function') {
+      applyElementConfig();
+    }
+    
+    isEndlessMode = true;
+    endlessScore = 0;
+    correctMatches = 0;
+    currentLevel = 3; // 使用第3关的配置
+    const config = levels[2];
+    timeLeft = config.time;
+    levelEl.textContent = "无尽";
+    targetEl.textContent = "∞";
+    hitEl.textContent = "0";
+    timeEl.textContent = timeLeft;
+    active = true;
+    playerClickedItem = null;
+    catTouchedItem = null;
+    
+    // 使用 requestAnimationFrame 优化DOM更新，避免卡顿
+    // 先隐藏池子，避免中间状态闪烁
+    if (poolEl) {
+      poolEl.style.opacity = '0';
+    }
+    
+    // 将DOM操作延迟到下一个渲染帧，避免阻塞主线程
+    requestAnimationFrame(() => {
+      pickTargets();
+      buildPool();
+      
+      // 确保配置已应用
+      if (typeof applyElementConfig === 'function') {
+        applyElementConfig();
+      }
+      
+      // 在下一个帧显示池子，确保DOM已更新
+      requestAnimationFrame(() => {
+        if (poolEl) {
+          poolEl.style.opacity = '1';
+        }
+      });
+    });
+    
+    timer = setInterval(tick, 1000);
+    
+    // 确保背景音乐正在播放（如果暂停了则继续播放）
+    if (bgm.paused) {
+      bgm.play().catch(err => {
+        console.warn("背景音乐播放失败:", err);
+      });
+    }
+    
+    toastMsg("无尽回廊开始！最高分：" + endlessHighScore);
+  }
+
+  // 返回初始界面的函数
+  function resetToInitialState() {
+    // 重置所有状态
+    targetsEls.forEach(el=>{
+      if (el.style.display !== "none") {
+        el.classList.remove("clicked");
+      }
+    });
+    circleElements.forEach(el=>el.classList.remove("touched"));
+    playerClickedItem = null;
+    catTouchedItem = null;
+    
+    // 清空下方词条
+    if (poolEl) {
+      poolEl.innerHTML = "";
+      poolEl.style.opacity = '1';
+    }
+    circleElements = [];
+    
+    // 重置游戏状态
+    isEndlessMode = false;
+    currentLevel = 1;
+    correctMatches = 0;
+    endlessScore = 0;
+    levelEl.textContent = "1";
+    targetEl.textContent = "0";
+    hitEl.textContent = "0";
+    timeEl.textContent = "20";
+    
+    // 恢复初始状态的词条
+    initInitialTargets();
+    
+    // 恢复猫咪状态
+    if (catEl && catImgEl) {
+      catEl.classList.remove("state-reach", "state-success");
+      catEl.classList.add("state-idle");
+      catImgEl.src = "img/player_idle1.png";
+    }
+    
+    // 应用初始配置
+    applyElementConfig();
+  }
+
+  function endGame(msg, isFailure = false) {
+    active = false;
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+    
+    // 背景音乐继续播放（全程播放，不暂停）
+    
+    // 如果是游戏失败，显示弹窗
+    if (isFailure) {
+      failureMessage.textContent = msg || "没关系，再试一次吧！";
+      failureModal.classList.add("show");
+    } else {
+      // 非失败情况（如通关），使用toast提示
+      toastMsg(msg || "游戏结束！");
+      setTimeout(()=>{
+        targetsEls.forEach(el=>{
+          if (el.style.display !== "none") {
+            el.classList.remove("clicked");
+          }
+        });
+        circleElements.forEach(el=>el.classList.remove("touched"));
+        playerClickedItem = null;
+        catTouchedItem = null;
+      }, 500);
+    }
+  }
+  
+  // 确定按钮点击事件
+  confirmButton.onclick = function() {
+    failureModal.classList.remove("show");
+    resetToInitialState();
+  };
+
+  // 进入下一关按钮点击事件
+  nextLevelButton.onclick = function() {
+    nextLevelModal.classList.remove("show");
+    // 进入下一关
+    currentLevel++;
+    startLevel(currentLevel);
+    // 确保配置在关卡切换后应用
+    setTimeout(() => {
+      if (typeof applyElementConfig === 'function') {
+        applyElementConfig();
+      }
+    }, 100);
+  };
+
+  startBtn.onclick = startGame;
+  endlessBtn.onclick = startEndless;
+  steamBtn.onclick = handleSteam;
+  
+  // 皮肤商店功能
+  function loadScore() {
+    const savedScore = localStorage.getItem('catGameTotalScore');
+    if (savedScore) {
+      totalScore = parseInt(savedScore, 10);
+    }
+    updateShopScore();
+  }
+  
+  function updateShopScore() {
+    if (shopScore) {
+      shopScore.textContent = totalScore;
+    }
+  }
+  
+  function loadCurrentSkin() {
+    const savedSkin = localStorage.getItem('catGameCurrentSkin');
+    if (savedSkin) {
+      currentSkin = savedSkin;
+      applySkin(currentSkin);
+    }
+  }
+  
+  function applySkin(skinId) {
+    const skin = skins.find(s => s.id === skinId);
+    if (!skin) return;
+    
+    if (catImgEl) {
+      // 应用皮肤滤镜
+      if (skin.filter) {
+        catImgEl.style.filter = skin.filter;
+      } else {
+        catImgEl.style.filter = 'none';
+      }
+    }
+    
+    // 更新CSS变量以使用新的皮肤图片
+    const root = document.documentElement;
+    if (skin.idle) {
+      root.style.setProperty('--skin-idle', `url('${skin.idle}')`);
+    }
+    if (skin.reach) {
+      root.style.setProperty('--skin-reach', `url('${skin.reach}')`);
+    }
+    if (skin.success) {
+      root.style.setProperty('--skin-success', `url('${skin.success}')`);
+    }
+  }
+  
+  function renderSkinShop() {
+    if (!skinList) return;
+    
+    skinList.innerHTML = '';
+    
+    skins.forEach(skin => {
+      const skinItem = document.createElement('div');
+      skinItem.style.cssText = 'border:2px solid #ddd; border-radius:15px; padding:15px; text-align:center; background:#f9f9f9; cursor:pointer; transition:all 0.3s;';
+      skinItem.style.cursor = skin.unlocked ? 'pointer' : 'default';
+      skinItem.style.opacity = skin.unlocked ? '1' : '0.6';
+      
+      const skinPreview = document.createElement('div');
+      skinPreview.style.cssText = 'width:100px; height:120px; margin:0 auto 10px; background:#fff; border-radius:10px; display:flex; align-items:center; justify-content:center; overflow:hidden;';
+      
+      const skinImg = document.createElement('img');
+      skinImg.src = skin.idle;
+      skinImg.style.cssText = 'width:80%; height:80%; object-fit:contain;';
+      if (skin.filter) {
+        skinImg.style.filter = skin.filter;
+      }
+      skinPreview.appendChild(skinImg);
+      
+      const skinName = document.createElement('div');
+      skinName.style.cssText = 'font-weight:bold; font-size:16px; margin-bottom:5px;';
+      skinName.textContent = skin.name;
+      
+      const skinPrice = document.createElement('div');
+      skinPrice.style.cssText = 'font-size:14px; color:#666;';
+      
+      if (skin.id === currentSkin) {
+        skinItem.style.borderColor = '#facc15';
+        skinItem.style.background = '#fff9e6';
+        skinPrice.textContent = '✓ 已使用';
+        skinPrice.style.color = '#facc15';
+        skinPrice.style.fontWeight = 'bold';
+      } else if (skin.unlocked) {
+        skinPrice.textContent = '✓ 已解锁';
+        skinPrice.style.color = '#4caf50';
+      } else {
+        skinPrice.textContent = `需要 ${skin.price} 积分`;
+        skinPrice.style.color = '#f44336';
+      }
+      
+      skinItem.appendChild(skinPreview);
+      skinItem.appendChild(skinName);
+      skinItem.appendChild(skinPrice);
+      
+      if (skin.unlocked) {
+        skinItem.onclick = function() {
+          if (skin.id !== currentSkin) {
+            currentSkin = skin.id;
+            localStorage.setItem('catGameCurrentSkin', currentSkin);
+            applySkin(currentSkin);
+            renderSkinShop();
+          }
+        };
+        skinItem.onmouseenter = function() {
+          if (skin.id !== currentSkin) {
+            skinItem.style.transform = 'scale(1.05)';
+            skinItem.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15)';
+          }
+        };
+        skinItem.onmouseleave = function() {
+          skinItem.style.transform = 'scale(1)';
+          skinItem.style.boxShadow = 'none';
+        };
+      } else {
+        skinItem.onclick = function() {
+          if (totalScore >= skin.price) {
+            totalScore -= skin.price;
+            skin.unlocked = true;
+            localStorage.setItem('catGameTotalScore', totalScore.toString());
+            const skinIndex = skins.findIndex(s => s.id === skin.id);
+            if (skinIndex !== -1) {
+              skins[skinIndex].unlocked = true;
+            }
+            updateShopScore();
+            renderSkinShop();
+            toastMsg('解锁成功！');
+          } else {
+            toastMsg('积分不足！');
+          }
+        };
+        skinItem.onmouseenter = function() {
+          skinItem.style.transform = 'scale(1.05)';
+          skinItem.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15)';
+        };
+        skinItem.onmouseleave = function() {
+          skinItem.style.transform = 'scale(1)';
+          skinItem.style.boxShadow = 'none';
+        };
+      }
+      
+      skinList.appendChild(skinItem);
+    });
+  }
+  
+  shopBtn.onclick = function() {
+    updateShopScore();
+    renderSkinShop();
+    shopModal.classList.add("show");
+  };
+  
+  closeShopButton.onclick = function() {
+    shopModal.classList.remove("show");
+  };
+  
+  // 初始化：加载积分和皮肤
+  loadScore();
+  loadCurrentSkin();
+  
+  // 如果没有保存的皮肤，应用默认皮肤
+  if (!localStorage.getItem('catGameCurrentSkin')) {
+    applySkin('default');
+  }
+  
+  // 检查是否已解锁无尽回廊（从localStorage加载）
+  if (localStorage.getItem('unlockedEndless') === 'true') {
+    unlockedEndless = true;
+    endlessBtn.classList.add("show");
+  }
+  
+  // 添加键盘事件监听器，支持空格键激活"蒸蚌"按钮
+  document.addEventListener('keydown', function(event) {
+    // 如果按下的是空格键
+    if (event.code === 'Space' || event.key === ' ') {
+      // 阻止默认行为（防止页面滚动）
+      event.preventDefault();
+      // 如果游戏正在进行，触发"蒸蚌"按钮
+      if (active) {
+        handleSteam();
+      }
+    }
+  });
+  
+  // 动态计算并应用缩放比例，确保不裁剪画面
+  function updateGameScale() {
+    const game = document.querySelector('.game');
+    if (game) {
+      const scaleX = window.innerWidth / 720;
+      const scaleY = window.innerHeight / 1280;
+      const scale = Math.min(scaleX, scaleY);
+      game.style.transform = `scale(${scale})`;
+    }
+  }
+  
+  // 初始化和窗口大小改变时更新缩放
+  updateGameScale();
+  window.addEventListener('resize', updateGameScale);
+  window.addEventListener('orientationchange', function() {
+    setTimeout(updateGameScale, 100);
+  });
+})();
+</script>
+</body>
+</html>
